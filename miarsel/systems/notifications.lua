@@ -1,3 +1,6 @@
+-- MIARSEL Notification System
+-- Non-disruptive notifications
+
 local Notifications = {}
 
 local DATA_DIR = "/miarsel/data"
@@ -15,6 +18,11 @@ local function load()
     end
 
     local file = fs.open(FILE, "r")
+
+    if not file then
+        return {}
+    end
+
     local content = file.readAll()
     file.close()
 
@@ -58,11 +66,7 @@ function Notifications.send(level, message)
 
     table.insert(notifications, notification)
 
-    save()
-
-    print("")
-    print("[" .. notification.level .. "] " .. notification.message)
-    print("")
+    return save()
 end
 
 function Notifications.getAll()

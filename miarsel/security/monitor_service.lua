@@ -21,8 +21,6 @@ local function notify(level, message)
     if Notifications and Notifications.send then
         pcall(Notifications.send, level, message)
     end
-
-    print("[MIARSEL] " .. message)
 end
 
 -- Safely record events
