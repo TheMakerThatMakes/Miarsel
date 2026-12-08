@@ -52,12 +52,15 @@ if fs.exists(ROOT .. "/updater.lua") then
         local checkSuccess, updated, restart = pcall(
             Updater.check
         )
-
-        if checkSuccess then
-            print("Update check completed.")
-        else
-            print("Update error: " .. tostring(updated))
-        end
+    if checkSuccess and updated ~= false then
+        print("Update check completed.")
+    elseif checkSuccess then
+        print("UPDATE FAILED:")
+        print(tostring(restart))
+    else
+        print("UPDATE ERROR:")
+        print(tostring(updated))
+    end
     else
         print("Updater failed to load.")
     end
