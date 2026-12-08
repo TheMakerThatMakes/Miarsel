@@ -18,3 +18,4 @@ miarsel/systems/notifications.lua
 miarsel/systems/automation.lua
 miarsel/systems/command_center.lua
 miarsel/systems/hardware_commands.lua
+miarsel/core/decision.lua
