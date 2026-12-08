@@ -1,5 +1,5 @@
--- MIARSEL v0.4.0
--- Automatic Boot Manager
+--- MIARSEL v0.5.6
+-- Automatic Boot Manager + Recovery
 
 local ROOT = "/miarsel"
 
@@ -11,53 +11,68 @@ print("       MIARSEL BOOT MANAGER")
 print("================================")
 print("")
 
-local function launch()
-    if not fs.exists(ROOT .. "/main.lua") then
-        print("ERROR: MIARSEL main.lua is missing.")
-        return
-    end
+-- Download the updater if missing.
+if not fs.exists(ROOT .. "/updater.lua") then
+    print("Updater missing. Recovering...")
 
+    local url =
+        "https://raw.githubusercontent.com/TheMakerThatMakes/Miarsel/main/miarsel/updater.lua"
+
+    local response, err = http.get(url)
+
+    if response then
+        local content = response.readAll()
+        response.close()
+
+        local chunk, syntaxError = load(content)
+
+        if chunk then
+            local file = fs.open(ROOT .. "/updater.lua", "w")
+            file.write(content)
+            file.close()
+            print("Updater recovered.")
+        else
+            print("Updater invalid: " .. tostring(syntaxError))
+        end
+    else
+        print("Updater download failed: " .. tostring(err))
+    end
+end
+
+-- Run updater.
+if fs.exists(ROOT .. "/updater.lua") then
+    print("Checking GitHub...")
+
+    local success, Updater = pcall(
+        dofile,
+        ROOT .. "/updater.lua"
+    )
+
+    if success and type(Updater) == "table" then
+        local checkSuccess, updated, restart = pcall(
+            Updater.check
+        )
+
+        if checkSuccess then
+            print("Update check completed.")
+        else
+            print("Update error: " .. tostring(updated))
+        end
+    else
+        print("Updater failed to load.")
+    end
+else
+    print("No updater available.")
+end
+
+-- Launch MIARSEL.
+if fs.exists(ROOT .. "/main.lua") then
+    print("")
     print("Launching MIARSEL...")
     sleep(1)
-
     shell.run(ROOT .. "/main.lua")
-end
-
-if not fs.exists(ROOT .. "/updater.lua") then
-    print("Updater unavailable.")
-    print("Starting installed version.")
-    launch()
-    return
-end
-
-local success, Updater = pcall(
-    dofile,
-    ROOT .. "/updater.lua"
-)
-
-if not success or type(Updater) ~= "table" then
-    print("Updater could not load.")
-    print("Starting installed version.")
-    launch()
-    return
-end
-
-print("Checking for updates...")
-
-local checkSuccess, updated, restart = pcall(
-    Updater.check
-)
-
-if not checkSuccess then
-    print("Update check failed:")
-    print(tostring(updated))
-    print("Starting installed version.")
-elseif updated == false then
-    print("No update available.")
-elseif updated == true then
-    print("Update completed.")
 else
-    print("Using installed version.")
+    print("")
+    print("ERROR: main.lua was not downloaded.")
+    print("Check your internet connection and manifest.")
 end
-
-launch()
