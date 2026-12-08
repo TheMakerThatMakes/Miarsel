@@ -1,7 +1,7 @@
--- MIARSEL v0.3.0
+-- MIARSEL v0.4.0
 -- Integrated Administrator Core
 
-local VERSION = "0.3.0"
+local VERSION = "0.4.0"
 
 -- INITIALIZATION
 
@@ -10,14 +10,9 @@ term.setCursorPos(1, 1)
 
 print("================================")
 print("            MIARSEL")
-print("     Administrator Core v0.3")
+print("     Administrator Core v0.4")
 print("================================")
 print("")
-
--- AUTOMATIC UPDATER
-
-local Updater = dofile("/miarsel/updater.lua")
-Updater.check()
 
 -- LOAD MODULES
 
