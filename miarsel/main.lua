@@ -1,4 +1,4 @@
--- MIARSEL v0.4.0
+-- MIARSEL v0.5.0
 -- Integrated Administrator Core
 
 local VERSION = "0.4.0"
