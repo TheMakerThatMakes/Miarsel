@@ -21,3 +21,4 @@ miarsel/systems/hardware_commands.lua
 miarsel/core/decision.lua
 miarsel/test_decision.lua
 miarsel/systems/decision_rules.lua
+miarsel/test_rules.lua
