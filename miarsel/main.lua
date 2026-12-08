@@ -1,111 +1,172 @@
--- ==========================================
--- MIARSEL v0.1
+-- MIARSEL v0.2
 -- Minecraft, Integrated, Assistant,
 -- Regulating, System, Examining Lattice
--- Pronunciation: me-are-sell
--- ==========================================
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 
-local function setColor(c)
-    if term.isColor() then term.setTextColor(c) end
-end
+local Memory = dofile("/miarsel/memory.lua")
 
-local function printColor(message, c)
-    setColor(c)
-    print(message)
-    setColor(colors.white)
+local function say(text)
+    print("")
+    print("MIARSEL: " .. text)
+    print("")
 end
 
 local function header()
     term.clear()
     term.setCursorPos(1, 1)
-    printColor("========================================", colors.cyan)
-    printColor("                 MIARSEL", colors.cyan)
-    printColor("       Integrated Assistant System", colors.lightGray)
-    printColor("========================================", colors.cyan)
+
+    print("================================")
+    print("            MIARSEL")
+    print("     Persistent Memory v0.2")
+    print("================================")
     print("")
 end
 
-local function say(message)
-    print("")
-    printColor("MIARSEL: " .. message, colors.lightBlue)
-    print("")
-end
-
-local function identity()
-    say("I am MIARSEL, your Minecraft systems assistant.")
-    print("Full name: Minecraft, Integrated, Assistant,")
-    print("           Regulating, System, Examining Lattice")
-    print("Pronunciation: me-are-sell")
-    print("Version: " .. VERSION)
-    print("Role: Assistant for the Minecraft security network")
-end
-
-local function status()
-    say("Current local system status:")
-    print("Application: MIARSEL")
-    print("Version: " .. VERSION)
-    print("Computer ID: " .. os.getComputerID())
-    print("Computer label: " .. (os.getComputerLabel() or "Unlabelled"))
-    print("CraftOS: " .. os.version())
-    print("Network: Not initialized")
-    print("Persistent memory: Not implemented")
-    print("Autonomous actions: Disabled")
-end
-
-local function help()
+local function showHelp()
     say("Available commands:")
-    print("  HELP      Show this command list")
-    print("  STATUS    Show local system information")
-    print("  IDENTITY  Show my identity")
-    print("  TIME      Show the computer's date and time")
-    print("  CLEAR     Clear the display")
-    print("  EXIT      Close MIARSEL")
+
+    print("HELP                 Show commands")
+    print("IDENTITY             Show identity")
+    print("STATUS               Show system status")
+    print("REMEMBER <text>      Save information")
+    print("RECALL <word>        Search memories")
+    print("MEMORIES             Display all memories")
+    print("FORGET <id>          Delete a memory")
+    print("TIME                 Display time")
+    print("EXIT                 Close MIARSEL")
 end
 
-local function runCommand(input)
-    local command = string.lower(input or "")
+local function showMemories()
+    local data = Memory.recall()
 
-    if command == "" then
-        return true
-    elseif command == "help" then
-        help()
-    elseif command == "status" then
-        status()
+    if not data then
+        say("Memory storage is unavailable.")
+        return
+    end
+
+    say("My permanent memories:")
+
+    for _, entry in ipairs(data.facts) do
+        print("#" .. entry.id .. " " .. entry.text)
+    end
+
+    say("My recorded events:")
+
+    for _, entry in ipairs(data.events) do
+        print("#" .. entry.id .. " " .. entry.text)
+    end
+
+    if #data.facts == 0 and #data.events == 0 then
+        print("No memories recorded.")
+    end
+end
+
+local function process(input)
+    local command, argument =
+        input:match("^(%S+)%s*(.*)$")
+
+    command = string.lower(command or "")
+    argument = argument or ""
+
+    if command == "help" then
+        showHelp()
+
     elseif command == "identity" then
-        identity()
+        say("I am MIARSEL.")
+        print("Minecraft, Integrated, Assistant,")
+        print("Regulating, System, Examining Lattice")
+        print("Pronunciation: me-are-sell")
+
+    elseif command == "status" then
+        local data = Memory.recall()
+
+        say("System status:")
+        print("Version: " .. VERSION)
+        print("Computer ID: " .. os.getComputerID())
+        print("Memory available: " .. tostring(data ~= nil))
+
+        if data then
+            print("Permanent memories: " .. #data.facts)
+            print("Recorded events: " .. #data.events)
+        end
+
+    elseif command == "remember" then
+        if argument == "" then
+            say("Please tell me what to remember.")
+        else
+            local success, id = Memory.remember(argument)
+
+            if success then
+                say("Information saved to permanent memory. Entry #" .. id)
+            else
+                say("I couldn't save that information.")
+            end
+        end
+
+    elseif command == "recall" then
+        if argument == "" then
+            say("Tell me what you want me to search for.")
+        else
+            local results = Memory.search(argument)
+
+            if not results then
+                say("Memory storage is unavailable.")
+            elseif #results == 0 then
+                say("I couldn't find anything matching that.")
+            else
+                say("I found these memories:")
+
+                for _, entry in ipairs(results) do
+                    print("#" .. entry.id .. " " .. entry.text)
+                end
+            end
+        end
+
+    elseif command == "memories" then
+        showMemories()
+
+    elseif command == "forget" then
+        local success = Memory.forget(argument)
+
+        if success then
+            say("Memory deleted.")
+        else
+            say("I couldn't find or delete that memory.")
+        end
+
     elseif command == "time" then
         say(os.date("%Y-%m-%d %H:%M:%S"))
+
     elseif command == "clear" then
         header()
+
     elseif command == "hello" or command == "hi" then
-        say("Hello, Administrator. I am online and ready.")
+        say("Hello, Administrator. I am operational.")
+
     elseif command == "exit" then
-        say("Closing the assistant interface. Goodbye, Administrator.")
+        say("Goodbye, Administrator.")
         return false
+
     else
-        say("I do not recognize that command yet. Enter HELP for the command list.")
+        say("I don't recognize that command. Type HELP.")
     end
 
     return true
 end
 
 header()
+
 say("Initialization complete.")
-say("Good evening, Administrator. MIARSEL is ready.")
-print("Enter HELP to see available commands.")
-print("")
+say("Persistent memory system online.")
+say("Good evening, Administrator.")
 
 local running = true
+
 while running do
-    setColor(colors.cyan)
     write("ADMINISTRATOR > ")
-    setColor(colors.white)
-    local ok, input = pcall(read)
-    if not ok then
-        say("Input error: " .. tostring(input))
-        break
-    end
-    running = runCommand(input)
+
+    local input = read()
+
+    running = process(input)
 end
