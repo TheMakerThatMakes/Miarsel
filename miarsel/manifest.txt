@@ -1,0 +1,15 @@
+MIARSEL_MANIFEST
+version=0.3.0
+main.lua
+memory.lua
+updater.lua
+core/identity.lua
+core/permissions.lua
+core/events.lua
+core/commands.lua
+core/diagnostics.lua
+core/memory_manager.lua
+security/monitor.lua
+systems/notifications.lua
+systems/automation.lua
+systems/command_center.lua

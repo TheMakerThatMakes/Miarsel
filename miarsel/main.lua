@@ -1,174 +1,335 @@
--- MIARSEL v0.2
--- Minecraft, Integrated, Assistant,
--- Regulating, System, Examining Lattice
+-- MIARSEL v0.3.0
+-- Integrated Administrator Core
 
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
+
+-- INITIALIZATION
+
+term.clear()
+term.setCursorPos(1, 1)
+
+print("================================")
+print("            MIARSEL")
+print("     Administrator Core v0.3")
+print("================================")
+print("")
+
+-- AUTOMATIC UPDATER
+
 local Updater = dofile("/miarsel/updater.lua")
 Updater.check()
 
-local Memory = dofile("/miarsel/memory.lua")
+-- LOAD MODULES
 
-local function say(text)
+local Identity = dofile("/miarsel/core/identity.lua")
+local Permissions = dofile("/miarsel/core/permissions.lua")
+local Events = dofile("/miarsel/core/events.lua")
+local Commands = dofile("/miarsel/core/commands.lua")
+local Diagnostics = dofile("/miarsel/core/diagnostics.lua")
+local Memory = dofile("/miarsel/core/memory_manager.lua")
+
+local Monitor = dofile("/miarsel/security/monitor.lua")
+
+local Notifications =
+    dofile("/miarsel/systems/notifications.lua")
+
+local Automation =
+    dofile("/miarsel/systems/automation.lua")
+
+local CommandCenter =
+    dofile("/miarsel/systems/command_center.lua")
+
+-- SESSION
+
+local SESSION_ROLE = "administrator"
+
+local function say(message)
     print("")
-    print("MIARSEL: " .. text)
+    print("MIARSEL: " .. tostring(message))
     print("")
 end
 
-local function header()
-    term.clear()
-    term.setCursorPos(1, 1)
+local function authorized(permission)
+    return Permissions.can(SESSION_ROLE, permission)
+end
 
-    print("================================")
-    print("            MIARSEL")
-    print("     Persistent Memory v0.2")
-    print("================================")
+-- COMMAND REGISTRATION
+
+Commands.register("help", "Display available commands", function()
+
     print("")
-end
+    print("MIARSEL COMMANDS")
+    print("------------------------------")
+    print("HELP              Show commands")
+    print("IDENTITY          Show identity")
+    print("STATUS            System status")
+    print("DIAGNOSTICS       Run diagnostics")
+    print("CENTER            Open command center")
+    print("REMEMBER <text>   Save information")
+    print("RECALL <word>     Search memories")
+    print("MEMORIES          Display memories")
+    print("FORGET <id>       Delete memory")
+    print("ALERTS            Display notifications")
+    print("CLEAR ALERTS      Clear notifications")
+    print("INSPECT           Inspect computer")
+    print("AUTOMATION        Automation status")
+    print("TIME              Display time")
+    print("CLEAR             Clear screen")
+    print("EXIT              Close MIARSEL")
+    print("")
 
-local function showHelp()
-    say("Available commands:")
+end)
 
-    print("HELP                 Show commands")
-    print("IDENTITY             Show identity")
-    print("STATUS               Show system status")
-    print("REMEMBER <text>      Save information")
-    print("RECALL <word>        Search memories")
-    print("MEMORIES             Display all memories")
-    print("FORGET <id>          Delete a memory")
-    print("TIME                 Display time")
-    print("EXIT                 Close MIARSEL")
-end
+Commands.register("identity", "Show identity", function()
 
-local function showMemories()
-    local data = Memory.recall()
+    say("I am " .. Identity.name .. ".")
+    print(Identity.fullName)
+    print("Role: " .. Identity.role)
+    print("Pronunciation: me-are-sell")
 
-    if not data then
-        say("Memory storage is unavailable.")
-        return
+end)
+
+Commands.register("status", "Show system status", function()
+
+    if not authorized("system.status") then
+        return "Permission denied."
     end
 
-    say("My permanent memories:")
+    local report = Monitor.status()
+    local data = Memory.getAll()
+
+    print("SYSTEM STATUS")
+    print("------------------------------")
+    print("Version: " .. VERSION)
+    print("Computer ID: " .. report.computerID)
+    print("Computer: " .. report.computerLabel)
+    print("Free storage: " .. report.storageFree)
+    print("Memory available: " .. tostring(data ~= nil))
+
+    if data then
+        print("Permanent memories: " .. #data.facts)
+        print("Recorded events: " .. #data.events)
+    end
+
+end)
+
+Commands.register("diagnostics", "Run diagnostics", function()
+
+    local results = Diagnostics.run()
+
+    print("SYSTEM DIAGNOSTICS")
+    print("------------------------------")
+    print("Passed: " .. results.passed)
+    print("Failed: " .. results.failed)
+
+    for _, item in ipairs(results.files) do
+        local status = item.exists and "OK" or "MISSING"
+        print(status .. " " .. item.path)
+    end
+
+end)
+
+Commands.register("center", "Open command center", function()
+
+    CommandCenter.show()
+
+end)
+
+Commands.register("remember", "Save information", function(argument)
+
+    if not authorized("memory.write") then
+        return "Permission denied."
+    end
+
+    if argument == "" then
+        return "Tell me what to remember."
+    end
+
+    local success, result = Memory.remember(argument)
+
+    if success then
+        return "Information saved. Entry #" .. result
+    end
+
+    return "Unable to save information."
+
+end)
+
+Commands.register("recall", "Search memories", function(argument)
+
+    if not authorized("memory.read") then
+        return "Permission denied."
+    end
+
+    if argument == "" then
+        return "Specify a search term."
+    end
+
+    local results = Memory.search(argument)
+
+    if not results then
+        return "Memory unavailable."
+    end
+
+    if #results == 0 then
+        return "No matching memories found."
+    end
+
+    for _, entry in ipairs(results) do
+        print("#" .. entry.id .. " " .. entry.text)
+    end
+
+end)
+
+Commands.register("memories", "Display memories", function()
+
+    if not authorized("memory.read") then
+        return "Permission denied."
+    end
+
+    local data = Memory.getAll()
+
+    if not data then
+        return "Memory unavailable."
+    end
+
+    print("PERMANENT MEMORIES")
 
     for _, entry in ipairs(data.facts) do
         print("#" .. entry.id .. " " .. entry.text)
     end
 
-    say("My recorded events:")
+    print("")
+    print("RECORDED EVENTS")
 
     for _, entry in ipairs(data.events) do
         print("#" .. entry.id .. " " .. entry.text)
     end
 
-    if #data.facts == 0 and #data.events == 0 then
-        print("No memories recorded.")
-    end
-end
+end)
 
-local function process(input)
-    local command, argument =
-        input:match("^(%S+)%s*(.*)$")
+Commands.register("forget", "Delete memory", function(argument)
 
-    command = string.lower(command or "")
-    argument = argument or ""
-
-    if command == "help" then
-        showHelp()
-
-    elseif command == "identity" then
-        say("I am MIARSEL.")
-        print("Minecraft, Integrated, Assistant,")
-        print("Regulating, System, Examining Lattice")
-        print("Pronunciation: me-are-sell")
-
-    elseif command == "status" then
-        local data = Memory.recall()
-
-        say("System status:")
-        print("Version: " .. VERSION)
-        print("Computer ID: " .. os.getComputerID())
-        print("Memory available: " .. tostring(data ~= nil))
-
-        if data then
-            print("Permanent memories: " .. #data.facts)
-            print("Recorded events: " .. #data.events)
-        end
-
-    elseif command == "remember" then
-        if argument == "" then
-            say("Please tell me what to remember.")
-        else
-            local success, id = Memory.remember(argument)
-
-            if success then
-                say("Information saved to permanent memory. Entry #" .. id)
-            else
-                say("I couldn't save that information.")
-            end
-        end
-
-    elseif command == "recall" then
-        if argument == "" then
-            say("Tell me what you want me to search for.")
-        else
-            local results = Memory.search(argument)
-
-            if not results then
-                say("Memory storage is unavailable.")
-            elseif #results == 0 then
-                say("I couldn't find anything matching that.")
-            else
-                say("I found these memories:")
-
-                for _, entry in ipairs(results) do
-                    print("#" .. entry.id .. " " .. entry.text)
-                end
-            end
-        end
-
-    elseif command == "memories" then
-        showMemories()
-
-    elseif command == "forget" then
-        local success = Memory.forget(argument)
-
-        if success then
-            say("Memory deleted.")
-        else
-            say("I couldn't find or delete that memory.")
-        end
-
-    elseif command == "time" then
-        say(os.date("%Y-%m-%d %H:%M:%S"))
-
-    elseif command == "clear" then
-        header()
-
-    elseif command == "hello" or command == "hi" then
-        say("Hello, Administrator. I am operational.")
-
-    elseif command == "exit" then
-        say("Goodbye, Administrator.")
-        return false
-
-    else
-        say("I don't recognize that command. Type HELP.")
+    if not authorized("memory.write") then
+        return "Permission denied."
     end
 
-    return true
-end
+    local success = Memory.forget(argument)
 
-header()
+    if success then
+        return "Memory deleted."
+    end
+
+    return "Memory not found."
+
+end)
+
+Commands.register("alerts", "Display notifications", function()
+
+    if not authorized("security.read") then
+        return "Permission denied."
+    end
+
+    local alerts = Notifications.getAll()
+
+    if #alerts == 0 then
+        return "No notifications."
+    end
+
+    for _, alert in ipairs(alerts) do
+        print("[" .. alert.level .. "] " .. alert.message)
+        print(alert.date)
+    end
+
+end)
+
+Commands.register("inspect", "Inspect computer", function()
+
+    local report = Monitor.inspect()
+
+    print("COMPUTER INSPECTION")
+    print("------------------------------")
+    print("Computer ID: " .. report.computerID)
+    print("Computer: " .. report.computerLabel)
+    print("Storage: " .. report.storageFree)
+    print("Time: " .. report.time)
+
+end)
+
+Commands.register("automation", "Automation status", function()
+
+    print("Automation enabled: " ..
+        tostring(Automation.isEnabled()))
+
+    print("Registered rules:")
+
+    for _, rule in ipairs(Automation.getRules()) do
+        print("- " .. rule.name ..
+            " [" .. tostring(rule.enabled) .. "]")
+    end
+
+end)
+
+Commands.register("time", "Display time", function()
+
+    return os.date("%Y-%m-%d %H:%M:%S")
+
+end)
+
+-- STARTUP
 
 say("Initialization complete.")
-say("Persistent memory system online.")
+say("Identity systems online.")
+say("Memory systems online.")
+say("Security monitoring online.")
+say("Automation systems online.")
+say("Command center online.")
 say("Good evening, Administrator.")
+
+-- MAIN LOOP
 
 local running = true
 
 while running do
+
     write("ADMINISTRATOR > ")
 
     local input = read()
+    local normalized = string.lower(input):match("^%s*(.-)%s*$")
 
-    running = process(input)
+    if normalized == "exit" then
+
+        say("Shutting down. Goodbye, Administrator.")
+        running = false
+
+    elseif normalized == "clear" then
+
+        term.clear()
+        term.setCursorPos(1, 1)
+
+    elseif normalized == "clear alerts" then
+
+        if authorized("security.read") then
+            Notifications.clear()
+            say("Notifications cleared.")
+        else
+            say("Permission denied.")
+        end
+
+    elseif normalized == "command center" then
+
+        CommandCenter.show()
+
+    else
+
+        local success, result = Commands.execute(input)
+
+        if not success then
+            say(result)
+        elseif result ~= nil then
+            say(result)
+        end
+
+    end
+
 end
