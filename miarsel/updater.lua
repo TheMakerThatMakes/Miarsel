@@ -137,8 +137,27 @@ function Updater.check()
     end
 
     -- Download latest manifest
-    local manifestContent, err =
-        download("miarsel/manifest.txt")
+    -- Always refresh the local manifest from GitHub.
+print("MIARSEL: Refreshing manifest...")
+
+local manifestContent, err =
+    download("miarsel/manifest.txt")
+
+if not manifestContent then
+    return false, "Manifest download failed: " .. tostring(err)
+end
+
+-- Save the newest manifest locally.
+local manifestSaved = saveFile(
+    ROOT .. "/manifest.txt",
+    manifestContent
+)
+
+if not manifestSaved then
+    return false, "Could not save the updated manifest."
+end
+
+print("MIARSEL: Manifest refreshed.")
 
     if not manifestContent then
         return false, err
