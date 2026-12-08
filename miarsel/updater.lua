@@ -13,7 +13,7 @@ local VERSION_FILE = DATA_DIR .. "/version.txt"
 
 local FILES = {
     "main.lua",
-    "memory.lua"
+    "memory.lua",
     "updater.lua"
 }
 
