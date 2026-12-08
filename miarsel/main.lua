@@ -25,6 +25,10 @@ local Identity = dofile("/miarsel/core/identity.lua")
 local Permissions = dofile("/miarsel/core/permissions.lua")
 local Events = dofile("/miarsel/core/events.lua")
 local Commands = dofile("/miarsel/core/commands.lua")
+local HardwareCommands =
+    dofile("/miarsel/systems/hardware_commands.lua")
+
+HardwareCommands.register(Commands)
 local Diagnostics = dofile("/miarsel/core/diagnostics.lua")
 local Memory = dofile("/miarsel/core/memory_manager.lua")
 

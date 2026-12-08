@@ -1,41 +1,63 @@
+-- MIARSEL v0.4.0
+-- Hardware-Aware Command Center
+
 local CommandCenter = {}
 
 local Identity = dofile("/miarsel/core/identity.lua")
 local Monitor = dofile("/miarsel/security/monitor.lua")
 local Diagnostics = dofile("/miarsel/core/diagnostics.lua")
 
+local function printLine(text)
+    print(tostring(text))
+end
+
 function CommandCenter.show()
     term.clear()
     term.setCursorPos(1, 1)
 
     local report = Monitor.inspect()
-    local diagnostics = Diagnostics.run()
+    local diagnostic = Diagnostics.run()
 
     print("================================")
-    print("       MIARSEL COMMAND CENTER")
+    print("          MIARSEL")
+    print("       COMMAND CENTER")
     print("================================")
+
+    printLine("Version: " .. Identity.version)
+    printLine("Role: " .. Identity.role)
+    printLine("Computer: " .. report.computerID)
+    printLine("Label: " .. report.computerLabel)
+    printLine("Storage: " .. report.freeStorage)
+
     print("")
+    print("SYSTEM DIAGNOSTICS")
+    printLine("Passed: " .. diagnostic.passed)
+    printLine("Failed: " .. diagnostic.failed)
 
-    print("Identity: " .. Identity.name)
-    print("Version: " .. Identity.version)
-    print("Role: " .. Identity.role)
     print("")
+    print("CONNECTED PERIPHERALS")
+    printLine("Total: " .. report.peripheralCount)
 
-    print("Computer ID: " .. report.computerID)
-    print("Computer: " .. report.computerLabel)
-    print("Free storage: " .. report.storageFree)
-    print("")
+    if report.peripheralCount == 0 then
+        print("No peripherals detected.")
+    else
+        for _, device in ipairs(report.peripherals) do
+            print("")
+            printLine("Device: " .. device.name)
 
-    print("DIAGNOSTICS")
-    print("Passed: " .. diagnostics.passed)
-    print("Failed: " .. diagnostics.failed)
-
-    for _, item in ipairs(diagnostics.files) do
-        local status = item.exists and "OK" or "MISSING"
-        print(status .. " " .. item.path)
+            if #device.types == 0 then
+                print("Type: Unknown")
+            else
+                for _, deviceType in ipairs(device.types) do
+                    printLine("Type: " .. deviceType)
+                end
+            end
+        end
     end
 
     print("")
+    print("================================")
+    print("       MIARSEL ONLINE")
     print("================================")
 end
 
