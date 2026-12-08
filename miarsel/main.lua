@@ -3,6 +3,8 @@
 -- Regulating, System, Examining Lattice
 
 local VERSION = "0.2.0"
+local Updater = dofile("/miarsel/updater.lua")
+Updater.check()
 
 local Memory = dofile("/miarsel/memory.lua")
 
