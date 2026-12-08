@@ -164,6 +164,11 @@ function Incidents.list(status)
 end
 
 function Incidents.acknowledge(id)
+    local loaded, message = Incidents.load()
+
+    if not loaded then
+        return false, message
+    end
     local incident = Incidents.get(id)
 
     if not incident then
@@ -181,6 +186,11 @@ function Incidents.acknowledge(id)
 end
 
 function Incidents.resolve(id, note)
+    local loaded, message = Incidents.load()
+
+    if not loaded then
+        return false, message
+    end
     local incident = Incidents.get(id)
 
     if not incident then
@@ -201,6 +211,11 @@ function Incidents.resolve(id, note)
 end
 
 function Incidents.addNote(id, note)
+    local loaded, message = Incidents.load()
+
+    if not loaded then
+        return false, message
+    end
     local incident = Incidents.get(id)
 
     if not incident then
@@ -224,6 +239,11 @@ function Incidents.addNote(id, note)
 end
 
 function Incidents.recordOccurrence(id, description)
+    local loaded, message = Incidents.load()
+
+    if not loaded then
+        return false, message
+    end
     local incident = Incidents.get(id)
 
     if not incident then
@@ -244,6 +264,11 @@ function Incidents.recordOccurrence(id, description)
 end
 
 function Incidents.setSeverity(id, severity)
+    local loaded, message = Incidents.load()
+
+    if not loaded then
+        return false, message
+    end
     local incident = Incidents.get(id)
 
     if not incident then
