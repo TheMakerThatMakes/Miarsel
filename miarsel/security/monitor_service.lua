@@ -113,7 +113,7 @@ local function compareDevices(current)
             })
         end
     end
-
+    end
 
     for name in pairs(MonitorService.devices) do
         if not current[name] then
