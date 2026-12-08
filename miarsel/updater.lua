@@ -1,5 +1,5 @@
 -- MIARSEL v0.4.0
--- Manifest-Driven Automatic Updater
+-- Automatic Repository Synchronization
 
 local Updater = {}
 
@@ -7,7 +7,6 @@ local REPO =
     "https://raw.githubusercontent.com/TheMakerThatMakes/Miarsel/main/"
 
 local ROOT = "/miarsel"
-local STAGING = ROOT .. "/staging"
 
 local function download(path)
     local response, err = http.get(REPO .. path)
@@ -26,7 +25,24 @@ local function download(path)
     return content
 end
 
-local function save(path, content)
+local function readFile(path)
+    if not fs.exists(path) then
+        return nil
+    end
+
+    local file = fs.open(path, "r")
+
+    if not file then
+        return nil
+    end
+
+    local content = file.readAll()
+    file.close()
+
+    return content
+end
+
+local function saveFile(path, content)
     local directory = fs.getDir(path)
 
     if directory ~= "" and not fs.exists(directory) then
@@ -46,6 +62,10 @@ local function save(path, content)
 end
 
 local function validPath(path)
+    if type(path) ~= "string" then
+        return false
+    end
+
     if path:find("%.%.") or path:find("\\") then
         return false
     end
@@ -69,43 +89,29 @@ local function parseManifest(content)
         lines[2]:match("^version=(.+)$")
 
     if not version then
-        return nil, "Missing manifest version."
+        return nil, "Missing version."
     end
 
     local files = {}
 
-    for index = 3, #lines do
-        local path = lines[index]
+    for i = 3, #lines do
+        local path = lines[i]
 
         if not validPath(path) then
-            return nil, "Invalid file path: " .. path
+            return nil, "Invalid path: " .. path
         end
 
         table.insert(files, path)
     end
 
     if #files == 0 then
-        return nil, "Manifest contains no files."
+        return nil, "Manifest is empty."
     end
 
     return {
         version = version,
         files = files
     }
-end
-
-local function readVersion()
-    local path = ROOT .. "/version.txt"
-
-    if not fs.exists(path) then
-        return "0.0.0"
-    end
-
-    local file = fs.open(path, "r")
-    local version = file.readAll()
-    file.close()
-
-    return version:gsub("%s+", "")
 end
 
 local function validateLua(path, content)
@@ -123,12 +129,14 @@ local function validateLua(path, content)
 end
 
 function Updater.check()
-    print("MIARSEL: Checking for updates...")
+
+    print("MIARSEL: Checking GitHub...")
 
     if not http or not http.get then
-        return false, "HTTP is unavailable."
+        return false, "HTTP unavailable."
     end
 
+    -- Download latest manifest
     local manifestContent, err =
         download("miarsel/manifest.txt")
 
@@ -143,19 +151,16 @@ function Updater.check()
         return false, manifestError
     end
 
-    local localVersion = readVersion()
+    print("Repository version: " .. manifest.version)
 
-    if manifest.version == localVersion then
-        print("MIARSEL: Already up to date.")
-        return true, false
-    end
+    -- Always compare actual file contents.
+    -- Version numbers alone are not enough.
 
-    print("MIARSEL: New version found: " .. manifest.version)
-
-    local downloaded = {}
+    local updates = {}
 
     for _, path in ipairs(manifest.files) do
-        print("Downloading " .. path .. "...")
+
+        print("Checking: " .. path)
 
         local content, downloadError = download(path)
 
@@ -163,47 +168,81 @@ function Updater.check()
             return false, downloadError
         end
 
-        local valid, syntaxError = validateLua(path, content)
+        local valid, syntaxError =
+            validateLua(path, content)
 
         if not valid then
             return false, syntaxError
         end
 
-        downloaded[path] = content
+        local localPath = "/" .. path
+        local existing = readFile(localPath)
+
+        if existing ~= content then
+            updates[path] = content
+        end
     end
 
-    downloaded["miarsel/version.txt"] =
+    -- Synchronize release information too.
+    updates["miarsel/version.txt"] =
         manifest.version
 
-    downloaded["miarsel/manifest.txt"] =
+    updates["miarsel/manifest.txt"] =
         manifestContent
 
-    local stage = STAGING .. "/" .. manifest.version
-
-    if fs.exists(stage) then
-        fs.delete(stage)
+    -- Remove files that do not actually need changing.
+    for path, content in pairs(updates) do
+        if readFile("/" .. path) == content then
+            updates[path] = nil
+        end
     end
 
-    local backup = ROOT .. "/backups/" ..
-        tostring(os.epoch("utc"))
+    local count = 0
+
+    for _ in pairs(updates) do
+        count = count + 1
+    end
+
+    if count == 0 then
+        print("MIARSEL: All files are current.")
+        return true, false
+    end
+
+    print("MIARSEL: " .. count .. " file(s) need updating.")
+
+    -- Prepare staging and backup directories.
+    local id = tostring(os.epoch("utc"))
+
+    local stage = ROOT .. "/staging/" .. id
+    local backup = ROOT .. "/backups/" .. id
+
+    fs.makeDir(stage)
+    fs.makeDir(backup)
 
     local originals = {}
 
-    for path, content in pairs(downloaded) do
-        local destination = "/" .. path
-        local staged = stage .. "/" .. path
+    -- Stage and back up every changed file.
+    for path, content in pairs(updates) do
 
-        if not save(staged, content) then
-            return false, "Could not stage " .. path
+        local staged = stage .. "/" .. path
+        local destination = "/" .. path
+        local backupPath = backup .. "/" .. path
+
+        if not saveFile(staged, content) then
+            fs.delete(stage)
+            fs.delete(backup)
+
+            return false, "Staging failed: " .. path
         end
 
         originals[path] = {
             existed = fs.exists(destination),
-            backup = backup .. "/" .. path
+            backup = backupPath
         }
 
-        if originals[path].existed then
-            local directory = fs.getDir(originals[path].backup)
+        if fs.exists(destination) then
+
+            local directory = fs.getDir(backupPath)
 
             if not fs.exists(directory) then
                 fs.makeDir(directory)
@@ -212,24 +251,25 @@ function Updater.check()
             local success = pcall(
                 fs.copy,
                 destination,
-                originals[path].backup
+                backupPath
             )
 
-            if not success or
-                not fs.exists(originals[path].backup) then
+            if not success or not fs.exists(backupPath) then
+                fs.delete(stage)
+                fs.delete(backup)
+
                 return false, "Backup failed: " .. path
             end
         end
     end
 
-    for path in pairs(downloaded) do
+    -- Install staged files.
+    for path in pairs(updates) do
+
         local destination = "/" .. path
         local staged = stage .. "/" .. path
 
         local success, installError = pcall(function()
-            if fs.exists(destination) then
-                fs.delete(destination)
-            end
 
             local directory = fs.getDir(destination)
 
@@ -237,15 +277,22 @@ function Updater.check()
                 fs.makeDir(directory)
             end
 
+            if fs.exists(destination) then
+                fs.delete(destination)
+            end
+
             fs.move(staged, destination)
+
         end)
 
         if not success or not fs.exists(destination) then
-            print("MIARSEL: Installation failed.")
+
+            print("Installation failed.")
             print(tostring(installError))
-            print("Restoring previous files...")
+            print("Restoring previous installation...")
 
             for restorePath, item in pairs(originals) do
+
                 local original = "/" .. restorePath
 
                 if fs.exists(original) then
@@ -253,6 +300,7 @@ function Updater.check()
                 end
 
                 if item.existed and fs.exists(item.backup) then
+
                     local directory = fs.getDir(original)
 
                     if not fs.exists(directory) then
@@ -263,6 +311,8 @@ function Updater.check()
                 end
             end
 
+            fs.delete(stage)
+
             return false, "Installation rolled back."
         end
     end
@@ -271,11 +321,11 @@ function Updater.check()
 
     print("")
     print("================================")
-    print("       MIARSEL UPDATED")
+    print("       MIARSEL SYNCHRONIZED")
     print("================================")
-    print("Installed version: " .. manifest.version)
-    print("Previous version: " .. localVersion)
-    print("Restarting through boot manager...")
+
+    print("Version: " .. manifest.version)
+    print("Files updated: " .. count)
 
     return true, true
 end
