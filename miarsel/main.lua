@@ -137,14 +137,20 @@ Commands.register("status", "Show system status", function()
     print("SYSTEM STATUS")
     print("------------------------------")
     print("Version: " .. VERSION)
-    print("Computer ID: " .. report.computerID)
-    print("Computer: " .. report.computerLabel)
-    print("Free storage: " .. report.storageFree)
-    print("Memory available: " .. tostring(data ~= nil))
+    print("Computer ID: " .. tostring(report.computerID))
+    print("Computer: " .. tostring(report.computerLabel))
+    print("Free storage: " .. tostring(report.storageFree))
 
-    if data then
-        print("Permanent memories: " .. #data.facts)
-        print("Recorded events: " .. #data.events)
+    if type(data) == "table" then
+        local facts = data.facts or {}
+        local events = data.events or {}
+
+        print("Memory available: YES")
+        print("Permanent memories: " .. #facts)
+        print("Recorded events: " .. #events)
+    else
+        print("Memory available: NO")
+        print("Memory data could not be loaded.")
     end
 
 end)
