@@ -14,6 +14,7 @@ local VERSION_FILE = DATA_DIR .. "/version.txt"
 local FILES = {
     "main.lua",
     "memory.lua"
+    "updater.lua"
 }
 
 local function download(url)
