@@ -1,15 +1,8 @@
--- MIARSEL startup launcher
--- Keeps the application code separate from the boot entry point.
+-- MIARSEL Permanent Startup
 
-local app = "/miarsel/main.lua"
-
-if not fs.exists(app) then
-    term.clear()
-    term.setCursorPos(1, 1)
-    print("MIARSEL: application files are missing.")
-    print("Expected: " .. app)
-    print("Check the installation and reboot.")
+if not fs.exists("/miarsel/boot.lua") then
+    print("MIARSEL boot manager is missing.")
     return
 end
 
-shell.run(app)
+shell.run("/miarsel/boot.lua")
