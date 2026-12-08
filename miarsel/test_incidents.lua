@@ -1,4 +1,4 @@
--- MIARSEL Incident Management Test
+-- MIARSEL Incident Management
 
 local Incidents = dofile("/miarsel/security/incidents.lua")
 
