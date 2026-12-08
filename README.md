@@ -1,6 +1,6 @@
 # MIARSEL
 **Minecraft, Integrated, Assistant, Regulating, System, Examining Lattice**  
-Pronunciation: *my-are-sell*
+Pronunciation: *me-are-sell*
 
 MIARSEL is a Lua-based assistant being developed for CC:Tweaked. The initial release is a local command-line foundation. Network control, persistent memory, monitoring, and autonomous actions will be added in later versions.
 
