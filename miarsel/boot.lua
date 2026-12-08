@@ -1,5 +1,5 @@
--- MIARSEL Boot Manager
--- Handles updating and launching MIARSEL.
+-- MIARSEL v0.4.0
+-- Automatic Boot Manager
 
 local ROOT = "/miarsel"
 
@@ -11,45 +11,53 @@ print("       MIARSEL BOOT MANAGER")
 print("================================")
 print("")
 
--- Check that the updater exists.
+local function launch()
+    if not fs.exists(ROOT .. "/main.lua") then
+        print("ERROR: MIARSEL main.lua is missing.")
+        return
+    end
+
+    print("Launching MIARSEL...")
+    sleep(1)
+
+    shell.run(ROOT .. "/main.lua")
+end
+
 if not fs.exists(ROOT .. "/updater.lua") then
-    print("ERROR: Updater not found.")
-    print("Please check MIARSEL installation.")
+    print("Updater unavailable.")
+    print("Starting installed version.")
+    launch()
     return
 end
 
--- Load updater.
 local success, Updater = pcall(
     dofile,
     ROOT .. "/updater.lua"
 )
 
 if not success or type(Updater) ~= "table" then
-    print("ERROR: Could not load updater.")
-    print(tostring(Updater))
+    print("Updater could not load.")
+    print("Starting installed version.")
+    launch()
     return
 end
 
--- Check for updates.
-print("Checking for the latest MIARSEL version...")
+print("Checking for updates...")
 
-local updateSuccess, updateResult = pcall(
+local checkSuccess, updated, restart = pcall(
     Updater.check
 )
 
-if not updateSuccess then
-    print("Update error: " .. tostring(updateResult))
-    print("Continuing with installed version.")
+if not checkSuccess then
+    print("Update check failed:")
+    print(tostring(updated))
+    print("Starting installed version.")
+elseif updated == false then
+    print("No update available.")
+elseif updated == true then
+    print("Update completed.")
+else
+    print("Using installed version.")
 end
 
--- Launch MIARSEL.
-if not fs.exists(ROOT .. "/main.lua") then
-    print("ERROR: Main program not found.")
-    return
-end
-
-print("")
-print("Starting MIARSEL...")
-sleep(1)
-
-shell.run(ROOT .. "/main.lua")
+launch()
