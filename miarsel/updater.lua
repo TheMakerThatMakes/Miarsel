@@ -136,41 +136,39 @@ function Updater.check()
         return false, "HTTP unavailable."
     end
 
-    -- Download latest manifest
-    -- Always refresh the local manifest from GitHub.
-print("MIARSEL: Refreshing manifest...")
+    -- DOWNLOAD AND VALIDATE LATEST MANIFEST
 
-local manifestContent, err =
-    download("miarsel/manifest.txt")
+    print("MIARSEL: Downloading latest manifest...")
 
-if not manifestContent then
-    return false, "Manifest download failed: " .. tostring(err)
-end
-
--- Save the newest manifest locally.
-local manifestSaved = saveFile(
-    ROOT .. "/manifest.txt",
-    manifestContent
-)
-
-if not manifestSaved then
-    return false, "Could not save the updated manifest."
-end
-
-print("MIARSEL: Manifest refreshed.")
+    local manifestContent, err =
+        download("miarsel/manifest.txt")
 
     if not manifestContent then
-        return false, err
+        return false, "Manifest download failed: " .. tostring(err)
     end
 
-    local manifest, manifestError =
-        parseManifest(manifestContent)
+print("MIARSEL: Validating manifest...")
 
-    if not manifest then
-        return false, manifestError
+local manifest, manifestError =
+    parseManifest(manifestContent)
+
+if not manifest then
+    return false, "Manifest rejected: " .. tostring(manifestError)
+end
+
+-- Reject duplicate paths.
+local seen = {}
+
+for _, path in ipairs(manifest.files) do
+    if seen[path] then
+        return false, "Duplicate manifest entry: " .. path
     end
 
-    print("Repository version: " .. manifest.version)
+    seen[path] = true
+end
+
+print("MIARSEL: Manifest valid.")
+print("Repository version: " .. manifest.version)
 
     -- Always compare actual file contents.
     -- Version numbers alone are not enough.
@@ -201,6 +199,14 @@ print("MIARSEL: Manifest refreshed.")
             updates[path] = content
         end
     end
+    -- Save manifest only after all listed files downloaded
+    -- and passed validation.
+
+    if not saveFile(ROOT .. "/manifest.txt", manifestContent) then
+        return false, "Could not save validated manifest."
+    end
+
+    print("MIARSEL: Manifest saved.")
 
     -- Synchronize release information too.
     updates["miarsel/version.txt"] =
