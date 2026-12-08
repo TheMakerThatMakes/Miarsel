@@ -33,10 +33,10 @@ local Diagnostics = dofile("/miarsel/core/diagnostics.lua")
 local Memory = dofile("/miarsel/core/memory_manager.lua")
 
 local Monitor = dofile("/miarsel/security/monitor.lua")
-
 local Notifications =
     dofile("/miarsel/systems/notifications.lua")
-
+local MonitorService =
+    dofile("/miarsel/security/monitor_service.lua")
 local Automation =
     dofile("/miarsel/systems/automation.lua")
 
@@ -83,7 +83,44 @@ Commands.register("help", "Display available commands", function()
     print("")
 
 end)
+Commands.register("monitor", "Control security monitoring", function(argument)
 
+    local action = string.lower(argument or "")
+
+    if action == "start" then
+        if MonitorService.isRunning() then
+            return "Security monitoring is already running."
+        end
+
+        return "Security monitoring start requested."
+
+    elseif action == "stop" then
+        MonitorService.stop()
+        return "Security monitoring stopped."
+
+    elseif action == "status" then
+        return "Security monitoring: " ..
+            (MonitorService.isRunning() and "RUNNING" or "STOPPED")
+
+    elseif action:match("^interval%s+") then
+        local seconds = action:match("^interval%s+(%d+)$")
+
+        if not seconds then
+            return "Usage: MONITOR INTERVAL <seconds>"
+        end
+
+        local success, message =
+            MonitorService.setInterval(seconds)
+
+        if success then
+            return "Monitoring interval set to " .. seconds .. " seconds."
+        end
+
+        return message
+    end
+
+    return "Use MONITOR START, STOP, STATUS, or INTERVAL <seconds>."
+end)
 Commands.register("identity", "Show identity", function()
 
     say("I am " .. Identity.name .. ".")
@@ -291,49 +328,55 @@ say("Command center online.")
 say("Good evening, Administrator.")
 
 -- MAIN LOOP
-
 local running = true
 
-while running do
+local function commandLoop()
+    while running do
 
-    write("ADMINISTRATOR > ")
+        write("ADMINISTRATOR > ")
 
-    local input = read()
-    local normalized = string.lower(input):match("^%s*(.-)%s*$")
+        local input = read()
+        local normalized = string.lower(input):match("^%s*(.-)%s*$")
 
-    if normalized == "exit" then
+        if normalized == "exit" then
 
-        say("Shutting down. Goodbye, Administrator.")
-        running = false
+            say("Shutting down. Goodbye, Administrator.")
+            running = false
 
-    elseif normalized == "clear" then
+        elseif normalized == "clear" then
 
-        term.clear()
-        term.setCursorPos(1, 1)
+            term.clear()
+            term.setCursorPos(1, 1)
 
-    elseif normalized == "clear alerts" then
+        elseif normalized == "clear alerts" then
+            if authorized("security.read") then
+                Notifications.clear()
+                say("Notifications cleared.")
+            else
+                say("Permission denied.")
+            end
 
-        if authorized("security.read") then
-            Notifications.clear()
-            say("Notifications cleared.")
+        elseif normalized == "command center" then
+
+            CommandCenter.show()
+
         else
-            say("Permission denied.")
+
+            local success, result = Commands.execute(input)
+
+            if not success then
+                say(result)
+            elseif result ~= nil then
+                say(result)
+            end
+
         end
-
-    elseif normalized == "command center" then
-
-        CommandCenter.show()
-
-    else
-
-        local success, result = Commands.execute(input)
-
-        if not success then
-            say(result)
-        elseif result ~= nil then
-            say(result)
-        end
-
     end
-
 end
+
+parallel.waitForAny(
+    commandLoop,
+    function()
+        MonitorService.start()
+    end
+)
