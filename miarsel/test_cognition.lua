@@ -1,0 +1,48 @@
+-- MIARSEL Cognitive Architecture Test
+local Graph = dofile("/miarsel/cognition/graph.lua")
+local Reasoning = dofile("/miarsel/cognition/reasoning.lua")
+local Seed = dofile("/miarsel/cognition/seed.lua")
+local Activation = dofile("/miarsel/cognition/activation.lua")
+local Attention = dofile("/miarsel/cognition/attention.lua")
+local WorkingMemory = dofile("/miarsel/cognition/working_memory.lua")
+local Purpose = dofile("/miarsel/cognition/purpose.lua")
+local Intent = dofile("/miarsel/cognition/intent.lua")
+local Awareness = dofile("/miarsel/cognition/awareness.lua")
+local Language = dofile("/miarsel/cognition/language.lua")
+local Cycle = dofile("/miarsel/cognition/cognitive_cycle.lua")
+
+local passed, failed = 0, 0
+local function test(name, condition)
+    if condition then print("[PASS] " .. name); passed = passed + 1
+    else print("[FAIL] " .. name); failed = failed + 1 end
+end
+
+print("MIARSEL COGNITIVE ARCHITECTURE TEST")
+Seed.load(Graph)
+local ok = Graph.addConcept("test fox", "animal", "A test concept.", "test")
+Graph.addConcept("test animal", "category", "", "test")
+Graph.connect("test fox", "is_a", "test animal", 1, "test")
+test("Knowledge graph stores concepts", ok == true and Graph.getConcept("test fox") ~= nil)
+test("Reasoning follows classification links", Reasoning.isA(Graph, "test fox", "test animal") == true)
+Activation.pulse(Graph.getConcept("MIARSEL").id, 1)
+Activation.spread(Graph, 0.5)
+test("Activation spreads through relationships", #Attention.select(Graph, Activation, 6) > 0)
+WorkingMemory.put("test", "active")
+test("Working memory stores current context", WorkingMemory.get("test") == "active")
+test("Awareness identifies known concepts", Awareness.inspect(Graph, "MIARSEL").state == "known")
+test("Awareness identifies unknown concepts", Awareness.inspect(Graph, "nonexistent concept").state == "unknown")
+local learned, message = Language.learn(Graph, "test robot is a machine")
+test("Language interface learns structured facts", learned == true)
+local related = Language.learn(Graph, "test fox is related to test robot")
+test("Language interface learns general relationships", related == true)
+test("Language interface answers stored facts", Language.ask(Graph, Reasoning, "what do you know about test robot"):find("test robot", 1, true) ~= nil)
+local goalOK, goal = Purpose.addGoal("Cognition test goal", 4, "test")
+test("Purpose system stores goals", goalOK == true and goal ~= nil)
+local proposalOK = Intent.propose(goal, "review_goal", "Test proposal.", 4)
+test("Intent system creates non-executing proposals", proposalOK == true)
+local report = Cycle.step(Graph, Activation, Attention, WorkingMemory, Purpose, Intent)
+test("Cognitive cycle performs a bounded thought step", report and report.cycle > 0)
+print("")
+print("PASSED: " .. passed)
+print("FAILED: " .. failed)
+if failed == 0 then print("COGNITIVE TESTS PASSED.") else print("COGNITIVE TESTS FAILED.") end
