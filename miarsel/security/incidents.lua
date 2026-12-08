@@ -75,6 +75,11 @@ function Incidents.load()
 end
 
 function Incidents.create(details)
+    local loaded, message = Incidents.load()
+
+    if not loaded then
+        return false, message
+    end
     if type(details) ~= "table" then
         return false, "Incident details must be a table."
     end
@@ -128,10 +133,21 @@ function Incidents.create(details)
 end
 
 function Incidents.get(id)
+    local success, message = Incidents.load()
+
+    if not success then
+        return nil, message
+    end
+
     return Incidents.records[tostring(id)]
 end
 
 function Incidents.list(status)
+    local success, message = Incidents.load()
+
+    if not success then
+        return {}
+    end
     local result = {}
 
     for _, incident in pairs(Incidents.records) do
@@ -247,6 +263,11 @@ function Incidents.setSeverity(id, severity)
 end
 
 function Incidents.getSummary()
+    local success, message = Incidents.load()
+
+    if not success then
+        return {}
+    end
     local summary = {
         total = 0,
         open = 0,
