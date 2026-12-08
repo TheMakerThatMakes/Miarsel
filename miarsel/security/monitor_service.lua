@@ -1,43 +1,68 @@
--- MIARSEL v0.4.0
--- Continuous Security Monitoring Service
+-- MIARSEL v0.5.0
+-- Security Monitoring + Decision Engine Integration
 
 local MonitorService = {}
 
 local Monitor = dofile("/miarsel/security/monitor.lua")
 local Events = dofile("/miarsel/core/events.lua")
-
-local Notifications = dofile(
-    "/miarsel/systems/notifications.lua"
-)
-
+local Notifications = dofile("/miarsel/systems/notifications.lua")
 local Memory = dofile("/miarsel/memory.lua")
+
+-- Decision Engine
+local Decision = dofile("/miarsel/core/decision.lua")
+local DecisionRules = dofile("/miarsel/systems/decision_rules.lua")
+
+local rulesLoaded, rulesMessage = DecisionRules.load(Decision)
 
 MonitorService.running = false
 MonitorService.interval = 5
 MonitorService.devices = {}
+MonitorService.lastDecision = nil
+MonitorService.storageWarningActive = false
 
--- Safely notify MIARSEL
 local function notify(level, message)
     if Notifications and Notifications.send then
         pcall(Notifications.send, level, message)
     end
 end
 
--- Safely record events
 local function record(message)
     if Memory and Memory.recordEvent then
         pcall(Memory.recordEvent, message)
     end
 end
 
--- Safely publish security events
 local function emit(event, data)
     if Events and Events.emit then
         pcall(Events.emit, event, data)
     end
 end
 
--- Discover connected peripherals
+-- Evaluate a real security situation.
+function MonitorService.evaluate(context)
+    if not rulesLoaded then
+        return false, rulesMessage
+    end
+
+    local report = Decision.evaluate(context)
+    MonitorService.lastDecision = report
+
+    for _, recommendation in ipairs(report.recommendations) do
+        local message =
+            "Decision: " .. tostring(recommendation.action)
+            .. " | Priority: " .. tostring(recommendation.priority)
+            .. " | " .. tostring(recommendation.reason)
+
+        notify("WARNING", message)
+        record(message)
+
+        emit("security.decision", recommendation)
+    end
+
+    return report
+end
+
+-- Discover connected peripherals.
 local function discoverDevices()
     local devices = {}
 
@@ -60,14 +85,11 @@ local function discoverDevices()
     return devices
 end
 
--- Compare current peripherals with previous inspection
+-- Compare peripheral connections.
 local function compareDevices(current)
     for name, device in pairs(current) do
-
         if not MonitorService.devices[name] then
-
-            local message =
-                "Peripheral connected: " .. name
+            local message = "Peripheral connected: " .. name
 
             notify("INFO", message)
             record(message)
@@ -80,11 +102,8 @@ local function compareDevices(current)
     end
 
     for name in pairs(MonitorService.devices) do
-
         if not current[name] then
-
-            local message =
-                "Peripheral disconnected: " .. name
+            local message = "Peripheral disconnected: " .. name
 
             notify("WARNING", message)
             record(message)
@@ -92,39 +111,50 @@ local function compareDevices(current)
             emit("security.peripheral_disconnected", {
                 name = name
             })
+
+            MonitorService.evaluate({
+                peripheralDisconnected = true,
+                peripheralName = name
+            })
         end
     end
 
     MonitorService.devices = current
 end
 
--- Perform one security inspection
+-- Perform one security inspection.
 function MonitorService.inspect()
-
     local current = discoverDevices()
 
     compareDevices(current)
 
-    if Monitor and Monitor.inspect then
-        local success, result = pcall(Monitor.inspect)
+    local success, result = pcall(Monitor.inspect)
 
-        if success then
-            return result
-        else
-            notify("WARNING",
-                "Inspection error: " .. tostring(result))
-        end
+    if not success then
+        notify("WARNING", "Inspection error: " .. tostring(result))
+        return nil
     end
 
-    return {
-        peripherals = current,
-        peripheralCount = #peripheral.getNames()
-    }
+    -- Detect low storage.
+    local lowStorage = type(result.freeStorage) == "number"
+        and result.freeStorage < 10240
+
+    if lowStorage and not MonitorService.storageWarningActive then
+        MonitorService.storageWarningActive = true
+
+        MonitorService.evaluate({
+            lowStorage = true,
+            freeStorage = result.freeStorage
+        })
+
+    elseif not lowStorage then
+        MonitorService.storageWarningActive = false
+    end
+
+    return result
 end
 
--- Start continuous monitoring
 function MonitorService.start()
-
     if MonitorService.running then
         return false, "Monitoring is already running."
     end
@@ -135,14 +165,10 @@ function MonitorService.start()
     notify("INFO", "Continuous security monitoring started.")
 
     while MonitorService.running do
-
-        local success, err = pcall(
-            MonitorService.inspect
-        )
+        local success, err = pcall(MonitorService.inspect)
 
         if not success then
-            notify("WARNING",
-                "Monitoring error: " .. tostring(err))
+            notify("WARNING", "Monitoring error: " .. tostring(err))
         end
 
         if MonitorService.running then
@@ -153,19 +179,14 @@ function MonitorService.start()
     return true
 end
 
--- Stop monitoring
 function MonitorService.stop()
-
     MonitorService.running = false
-
     notify("INFO", "Security monitoring stopped.")
 
     return true
 end
 
--- Change inspection interval
 function MonitorService.setInterval(seconds)
-
     seconds = tonumber(seconds)
 
     if not seconds or seconds < 1 then
@@ -177,9 +198,12 @@ function MonitorService.setInterval(seconds)
     return true
 end
 
--- Check monitoring status
 function MonitorService.isRunning()
     return MonitorService.running
+end
+
+function MonitorService.getLastDecision()
+    return MonitorService.lastDecision
 end
 
 return MonitorService

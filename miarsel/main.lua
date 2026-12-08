@@ -24,6 +24,11 @@ local HardwareCommands =
     dofile("/miarsel/systems/hardware_commands.lua")
 
 HardwareCommands.register(Commands)
+-- TRUSTED DEVICE SYSTEM
+local DeviceCommands =
+    dofile("/miarsel/systems/device_commands.lua")
+
+DeviceCommands.register(Commands)
 local Diagnostics = dofile("/miarsel/core/diagnostics.lua")
 local Memory = dofile("/miarsel/core/memory_manager.lua")
 
@@ -75,6 +80,9 @@ Commands.register("help", "Display available commands", function()
     print("TIME              Display time")
     print("CLEAR             Clear screen")
     print("EXIT              Close MIARSEL")
+    print("TRUST <name>       Trust a peripheral")
+    print("UNTRUST <name>     Revoke device trust")
+    print("TRUSTED            List trusted devices")
     print("")
 
 end)
@@ -324,6 +332,8 @@ say("Initialization complete.")
 say("Identity systems online.")
 say("Memory systems online.")
 say("Security monitoring online.")
+say("Decision engine online.")
+say("Trusted device registry online.")
 say("Automation systems online.")
 say("Command center online.")
 say("Good evening, Administrator.")

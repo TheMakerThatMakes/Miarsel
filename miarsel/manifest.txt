@@ -22,3 +22,7 @@ miarsel/core/decision.lua
 miarsel/test_decision.lua
 miarsel/systems/decision_rules.lua
 miarsel/test_rules.lua
+miarsel/security/device_registry.lua
+miarsel/systems/device_commands.lua
+miarsel/security/monitor_service.lua
+miarsel/test_security_intelligence.lua
