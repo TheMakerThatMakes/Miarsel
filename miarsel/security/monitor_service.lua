@@ -7,6 +7,8 @@ local Monitor = dofile("/miarsel/security/monitor.lua")
 local Events = dofile("/miarsel/core/events.lua")
 local Notifications = dofile("/miarsel/systems/notifications.lua")
 local Memory = dofile("/miarsel/memory.lua")
+local Incidents = dofile("/miarsel/security/incidents.lua")
+local Registry = dofile("/miarsel/security/device_registry.lua")
 
 -- Decision Engine
 local Decision = dofile("/miarsel/core/decision.lua")
@@ -88,23 +90,42 @@ end
 -- Compare peripheral connections.
 local function compareDevices(current)
     for name, device in pairs(current) do
-        if not MonitorService.devices[name] then
-            local message = "Peripheral connected: " .. name
+       if not MonitorService.devices[name] then
+        local message = "Peripheral connected: " .. name
 
-            notify("INFO", message)
-            record(message)
+        notify("INFO", message)
+        record(message)
 
-            emit("security.peripheral_connected", {
-                name = name,
-                device = device
+        emit("security.peripheral_connected", {
+            name = name,
+            device = device
+        })
+
+        -- Check whether the peripheral is trusted.
+        if not Registry.isTrusted(name) then
+            Incidents.report({
+                title = "Unrecognized peripheral detected: " .. name,
+                description = "An untrusted peripheral was connected. Device type: "
+                    .. tostring(device.types),
+                category = "unknown_peripheral",
+                severity = "medium",
+                source = "Security Monitor"
             })
         end
     end
+
 
     for name in pairs(MonitorService.devices) do
         if not current[name] then
             local message = "Peripheral disconnected: " .. name
 
+            Incidents.report({
+            title = "Peripheral disconnected: " .. name,
+            description = "A previously connected peripheral was disconnected.",
+            category = "peripheral_disconnection",
+            severity = "medium",
+            source = "Security Monitor"
+            })
             notify("WARNING", message)
             record(message)
 
@@ -141,7 +162,13 @@ function MonitorService.inspect()
 
     if lowStorage and not MonitorService.storageWarningActive then
         MonitorService.storageWarningActive = true
-
+        Incidents.report({
+            title = "Computer storage critically low",
+            description = "Available storage: " .. tostring(result.freeStorage),
+            category = "low_storage",
+            severity = "high",
+            source = "Security Monitor"
+        })
         MonitorService.evaluate({
             lowStorage = true,
             freeStorage = result.freeStorage

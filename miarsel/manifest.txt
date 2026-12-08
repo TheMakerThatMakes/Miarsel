@@ -26,3 +26,4 @@ miarsel/security/device_registry.lua
 miarsel/systems/device_commands.lua
 miarsel/security/monitor_service.lua
 miarsel/test_security_intelligence.lua
+miarsel/systems/incident_commands.lua
