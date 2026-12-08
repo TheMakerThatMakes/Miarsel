@@ -12,9 +12,25 @@ local DATA_DIR = "/miarsel"
 local VERSION_FILE = DATA_DIR .. "/version.txt"
 
 local FILES = {
+    local FILES = {
     "main.lua",
     "memory.lua",
-    "updater.lua"
+    "updater.lua",
+    "version.txt",
+
+    "core/identity.lua",
+    "core/permissions.lua",
+    "core/events.lua",
+    "core/commands.lua",
+    "core/diagnostics.lua",
+    "core/memory_manager.lua",
+
+    "security/monitor.lua",
+
+    "systems/notifications.lua",
+    "systems/automation.lua",
+    "systems/command_center.lua"
+}
 }
 
 local function download(url)
